@@ -1,109 +1,211 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+/**
+ * 
+Your Challenge: Interactive Comment System
+Time Limit: 45 minutes
+Scenario: You're building a comment section for a blog post (similar to Reddit/YouTube comments).
 
-// What to build:
-// A product list with search, filters, and sorting.
-// Features:
+Requirements:
+Core Features (Must Have):
 
-// Fetch products from API
+Display a list of comments fetched from an API ✅ 1. 11 min
+Each comment shows: author name, comment text, timestamp, like count ✅ 1. 11 min
+Add a new comment (form with name + text) ✅ 4. 31 min
+Like/unlike a comment (toggle) ✅ 2. 18 min
+Delete a comment ✅ 3. 22 min
+Show loading state while fetching ✅ 1. 11 min
+Show error state if fetch fails ✅ 1. 11 min
 
-// Search bar (debounced) ✅ // 2. 37min (17min total)
-// Filter by category (dropdown) // 1. 20min ✅
-// Sort by price✅ (3. 46min)
-// Sort by name ✅ (4. 52min)
-// Display in grid/list view toggle
-// Loading skeleton ✅
+Bonus Features (If Time Permits):
 
-// Search bar (debounced) ✅ // 4. 46min
-// Search ✅ // 4. 36min
-// Filter by category (dropdown) ✅ // 1. 18min
-// Sort by price ✅ // 2. 26min
-// Sort by name ✅ // 3. 28min
-// Display in grid/list view toggle
-// Loading skeleton
-// API: https://fakestoreapi.com/products
+Nested replies (comments can have replies)
+Sort comments by: "Most Recent", "Most Liked", "Oldest" ✅ 5. 42 min
+Character limit on comment text (max 500 chars) with counter ✅ 6. 46 min
 
-const getProducts = async () => {
-  const response = await fetch('https://fakestoreapi.com/products');
+
+API to Use:
+typescript// GET comments
+fetch('https://jsonplaceholder.typicode.com/comments?postId=1')
+
+// Response format:
+{
+  postId: 1,
+  id: 1,
+  name: "id labore ex et quam laborum",
+  email: "Eliseo@gardner.biz",
+  body: "laudantium enim quasi est quidem magnam..."
+}
+```
+
+**Note:** This API doesn't support POST/DELETE, so **simulate** those operations:
+- Add comment: Generate a new ID locally, add to state
+- Delete comment: Filter it out from state
+- Like: Track likes in local state (not on server)
+
+---
+
+## Expected UI Structure:
+```
+┌─────────────────────────────────────┐
+│  Add Comment Form                    │
+│  [Name Input]                        │
+│  [Comment Textarea]                  │
+│  [Submit Button]                     │
+├─────────────────────────────────────┤
+│  Sort By: [Dropdown]                 │
+├─────────────────────────────────────┤
+│  Comment #1                          │
+│  👤 John Doe                         │
+│  💬 "Great post!"                    │
+│  👍 5 likes  [Like] [Delete]        │
+├─────────────────────────────────────┤
+│  Comment #2                          │
+│  👤 Jane Smith                       │
+│  💬 "I disagree because..."          │
+│  👍 12 likes [Like] [Delete]        │
+└─────────────────────────────────────┘
+
+Hints (Only if stuck):
+<details>
+<summary>Click to reveal hints (try without first!)</summary>
+
+Use the email field as author name
+Use the body field as comment text
+Add a likes property locally (default to 0)
+Add a liked boolean to track if user liked it
+For timestamp, use new Date().toLocaleDateString()
+Remember to handle the case where comments array is empty
+
+</details>
+
+Evaluation Criteria:
+
+Functionality (40%) - Does it work?
+Code Quality (30%) - Clean, readable, organized?
+State Management (15%) - Proper use of useState/useEffect?
+Error Handling (10%) - Loading/error states?
+UX Details (5%) - Edge cases, validation?
+
+
+Rules:
+
+✅ You can use any React hooks
+✅ You can use TypeScript
+✅ You can ask clarifying questions
+❌ No looking at documentation (simulate real interview)
+❌ No AI assistance (just you and your knowledge)
+ */
+
+const getComments = async () => {
+  const response = await fetch(
+    'https://jsonplaceholder.typicode.com/comments?postId=1'
+  );
   if (!response.ok) throw new Error('Error fetching from API');
   return response.json();
 };
 
-interface Rating {
-  rate: number;
-  count: number;
-}
-interface Product {
+interface Comment {
+  postId: number;
   id: number;
-  title: string;
-  price: number;
-  description: string;
-  category: string;
-  image: string;
-  rating: Rating;
+  name: string;
+  email: string;
+  body: string;
+  likes: number;
+  liked: boolean;
+  timestamp: number;
 }
 
-type SortBy = 'price-asc' | 'price-desc' | 'none' | 'name-asc' | 'name-desc';
+type SortByKey = 'none' | 'time-asc' | 'time-desc' | 'likes-asc' | 'likes-desc';
 
-function useDebounce(initialValue: string): string {
-  const [debouncedValue, setDebouncedValue] = useState<string>(initialValue);
-  useEffect(() => {
-    console.log('Initializing timer');
-    const timer = setTimeout(() => {
-      console.log('Starting timer');
-      setDebouncedValue(initialValue);
-    }, 1000);
-
-    return () => {
-      console.log('Resetting timer');
-      clearTimeout(timer);
-    };
-  }, [initialValue]);
-  return debouncedValue;
-}
+/**
+ * 
+    "postId": 1,
+    "id": 1,
+    "name": "id labore ex et quam laborum",
+    "email": "Eliseo@gardner.biz",
+    "body": "laudantium enim quasi est quidem magnam voluptate ipsam eos\ntempora quo necessitatibus\ndolor quam autem quasi\nreiciendis et nam sapiente accusantium"
+ */
 
 export default function Home() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [error, setError] = useState<Error | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<SortBy>('none');
-  const [searchTerm, setSearchTerm] = useState<string>('');
-  const debouncedSearchTerm = useDebounce(searchTerm);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [deletedCommentIDs, setDeletedCommentIDs] = useState<number[]>([]);
+  const [commentText, setCommentText] = useState<string>('');
+  const [name, setName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [sortBy, setSortBy] = useState<SortByKey>('none');
 
-  const handleChangeFilterCategory = (
-    e: React.ChangeEvent<HTMLSelectElement>
-  ) => {
-    setCategoryFilter(e.target.value);
+  const handleLikeComment = (commentID: number) => {
+    setComments(
+      [...comments].map((comment) => {
+        if (comment.id === commentID) {
+          return {
+            ...comment,
+            likes: comment.liked ? comment.likes - 1 : comment.likes + 1,
+            liked: !comment.liked,
+          };
+        }
+        return comment;
+      })
+    );
+  };
+
+  const addComment = () => {
+    const newComment: Comment = {
+      id: Date.now(),
+      name,
+      email,
+      liked: true,
+      likes: 1,
+      body: commentText,
+      postId: 1,
+      timestamp: Date.now(),
+    };
+    setComments([...comments, newComment]);
+    setCommentText('');
+  };
+  const handleDeleteComment = (commentID: number) => {
+    setDeletedCommentIDs([...deletedCommentIDs, commentID]);
+  };
+
+  const handleSubmittingComment = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!name.trim() || !commentText.trim()) return;
+    addComment();
+  };
+  const handleCommentingText = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setCommentText(e.target.value);
+  };
+  const handleChangeName = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setName(e.target.value);
+  };
+  const handleChangeEmail = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEmail(e.target.value);
   };
 
   const handleSortBy = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSortBy(e.target.value as SortBy);
-  };
-
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
-  };
-
-  const searchTermFoundInProductTitle = (
-    target: string,
-    query: string
-  ): boolean => {
-    console.log({ target, query });
-    return target.toLowerCase().includes(query.toLowerCase());
+    setSortBy(e.target.value as SortByKey);
   };
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const data = await getProducts();
-        setProducts(data);
-      } catch (error) {
-        console.error(
-          'Error calling getProducts(): ',
-          (error as Error).message
+        const data = await getComments();
+        setComments(
+          [...data].map((comment) => {
+            return {
+              ...comment,
+              likes: 0,
+              liked: false,
+              timestamp: comment.id,
+            };
+          })
         );
+      } catch (error) {
+        console.error('Error getting comments: ', error);
         setError(error as Error);
       } finally {
         setLoading(false);
@@ -112,72 +214,23 @@ export default function Home() {
     fetchData();
   }, []);
 
-  const categories = [
-    'all',
-    ...Array.from(new Set([...products].map((product) => product.category))),
-  ];
-
-  // Filtering products by category filter
-  const filteredProducts = [...products].filter((product) => {
-    if (categoryFilter === 'all') return true;
-    if (!product) return false;
-    return product.category === categoryFilter;
-  });
-
-  // Filtering products by debouncedSearchTerm
-  const searchedProducts = [...filteredProducts].filter((product) => {
-    return searchTermFoundInProductTitle(product.title, debouncedSearchTerm);
-  });
-
-  // Sortying products by sort option
-  const sortedProducts = [...searchedProducts].sort((a, b) => {
-    if (sortBy === 'price-asc') return a.price - b.price;
-    else if (sortBy === 'price-desc') return b.price - a.price;
-    else if (sortBy === 'name-asc') return a.title.localeCompare(b.title);
-    else if (sortBy === 'name-desc') return b.title.localeCompare(a.title);
-    else return 0; // sortBy === 'none'
-  });
-
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error loading products</p>;
-  if (products.length === 0) return <p>No products fetched</p>;
+  if (error) return <p>Error fetching data...</p>;
 
+  const filteredComments = [...comments].filter((comment) => {
+    if (!deletedCommentIDs.includes(comment.id)) return true;
+    return false;
+  });
+
+  const sortedComments = [...filteredComments].sort((a, b) => {
+    if (sortBy === 'likes-desc') return b.likes - a.likes;
+    if (sortBy === 'likes-asc') return a.likes - b.likes;
+    if (sortBy === 'time-desc') return b.timestamp - a.timestamp;
+    if (sortBy === 'time-asc') return a.timestamp - b.timestamp;
+    return 0;
+  });
   return (
     <div>
-      <h1>Product List</h1>
-      {/* Filter Dropdown */}
-      <select onChange={handleChangeFilterCategory} value={categoryFilter}>
-        {categories.map((category) => (
-          <option key={category} value={category}>
-            {category}
-          </option>
-        ))}
-      </select>
-      {/* Sort By Dropdown */}
-      <select onChange={handleSortBy} value={sortBy}>
-        <option key={'price-asc'} value={'price-asc'}>
-          Price: Lowest to Highest
-        </option>
-        <option key={'price-desc'} value={'price-desc'}>
-          Price: Highest to Lowest
-        </option>
-        <option key={'name-asc'} value={'name-asc'}>
-          Name: A-Z
-        </option>
-        <option key={'name-desc'} value={'name-desc'}>
-          Name: Z-A
-        </option>
-        <option key={'none'} value={'none'}>
-          None
-        </option>
-      </select>
-      {/* Search Bar */}
-      <input
-        value={searchTerm}
-        onChange={handleSearch}
-        placeholder="Search products"
-      />
-      {/* Product List */}
       <ul
         style={{
           display: 'flex',
@@ -185,15 +238,65 @@ export default function Home() {
           gap: '20px',
         }}
       >
-        {sortedProducts.length === 0 ? (
-          <li>No products found</li>
+        {/* Add Comment Form */}
+        <form onSubmit={handleSubmittingComment}>
+          <input
+            value={name}
+            onChange={handleChangeName}
+            placeholder="Type your name"
+          />
+          <input
+            value={email}
+            onChange={handleChangeEmail}
+            placeholder="Type your email"
+          />
+          <textarea
+            value={commentText}
+            onChange={handleCommentingText}
+            placeholder="Type your comment"
+            maxLength={500}
+          />
+          {commentText.length >= 500 && (
+            <p style={{ color: 'red' }}>
+              Comment must be less than 500 characters
+            </p>
+          )}
+          <button type="submit">Submit Comment</button>
+        </form>
+        {/* Sort By */}
+        <select name="Sort By" value={sortBy} onChange={handleSortBy}>
+          <option value="time-desc">Most Recent</option>
+          <option value="likes-desc">Most Liked</option>
+          <option value="likes-asc">Least Liked</option>
+          <option value="time-asc">Oldest</option>
+          <option value="none">None</option>
+        </select>
+        {/* Comment List */}
+        {sortedComments.length === 0 ? (
+          <li>No comments – add the first one</li>
         ) : (
-          sortedProducts.map((product) => {
+          sortedComments.map((comment) => {
             return (
-              <li key={product.id} style={{}}>
-                <p>Title: {product.title}</p>
-                <p>📦 Category: {product.category}</p>
-                <p>💵 Price: {product.price}</p>
+              <li key={comment.id}>
+                <p>Comment #{comment.id}</p>
+                <p>👤 {comment.name}</p>
+                <p>⏰ {new Date(comment.timestamp).toLocaleDateString()}</p>
+                <p>💬 "{comment.body}"</p>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: '20px',
+                  }}
+                >
+                  <p>👍 {comment.likes} like</p>
+                  <button onClick={() => handleLikeComment(comment.id)}>
+                    {comment.liked && 'Remove '}Like
+                  </button>
+                  <button onClick={() => handleDeleteComment(comment.id)}>
+                    Delete
+                  </button>
+                </div>
               </li>
             );
           })
@@ -202,3 +305,12 @@ export default function Home() {
     </div>
   );
 }
+
+// ┌─────────────────────────────────────┐
+// │  Add Comment Form                    │
+// │  [Name Input]                        │
+// │  [Comment Textarea]                  │
+// │  [Submit Button]                     │
+// ├─────────────────────────────────────┤
+// │  Sort By: [Dropdown]                 │
+// ├─────────────────────────────────────┤
