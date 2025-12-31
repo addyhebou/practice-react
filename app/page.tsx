@@ -14,9 +14,18 @@ import { useEffect, useRef, useState } from 'react';
 // Display in grid/list view toggle
 // Loading skeleton ✅
 
+// Search bar (debounced) ✅ // 4. 46min
+// Search ✅ // 4. 36min
+// Filter by category (dropdown) ✅ // 1. 18min
+// Sort by price ✅ // 2. 26min
+// Sort by name ✅ // 3. 28min
+// Display in grid/list view toggle
+// Loading skeleton
+// API: https://fakestoreapi.com/products
+
 const getProducts = async () => {
   const response = await fetch('https://fakestoreapi.com/products');
-  if (!response.ok) throw new Error('Error fetching from fake store API');
+  if (!response.ok) throw new Error('Error fetching from API');
   return response.json();
 };
 
@@ -24,50 +33,51 @@ interface Rating {
   rate: number;
   count: number;
 }
-interface Products {
-  category: string;
-  description: string;
+interface Product {
   id: number;
-  image: string;
-  price: number;
-  rating: Rating;
   title: string;
+  price: number;
+  description: string;
+  category: string;
+  image: string;
+  rating: Rating;
 }
 
-type SortBy = 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc' | 'none';
+type SortBy = 'price-asc' | 'price-desc' | 'none' | 'name-asc' | 'name-desc';
 
-function useDebounce<T>(initialValue: T, delay: number): T {
-  const [value, setValue] = useState<T>(initialValue);
-
+function useDebounce(initialValue: string): string {
+  const [debouncedValue, setDebouncedValue] = useState<string>(initialValue);
   useEffect(() => {
+    console.log('Initializing timer');
     const timer = setTimeout(() => {
-      setValue(initialValue);
-    }, delay);
+      console.log('Starting timer');
+      setDebouncedValue(initialValue);
+    }, 1000);
 
     return () => {
-      console.log('clean up and resetting timer');
+      console.log('Resetting timer');
       clearTimeout(timer);
     };
-  }, [initialValue, delay]);
-
-  return value;
+  }, [initialValue]);
+  return debouncedValue;
 }
 
 export default function Home() {
-  const [products, setProducts] = useState<Products[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
-  const [filteredCategory, setFilteredCategory] = useState<string>('all');
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortBy>('none');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const debouncedSearchTerm = useDebounce(searchTerm);
 
-  const debouncedSearch = useDebounce(searchTerm, 500);
-
-  const handleFilterCategory = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setFilteredCategory(e.target.value);
+  const handleChangeFilterCategory = (
+    e: React.ChangeEvent<HTMLSelectElement>
+  ) => {
+    setCategoryFilter(e.target.value);
   };
 
-  const handleSort = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const handleSortBy = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setSortBy(e.target.value as SortBy);
   };
 
@@ -75,9 +85,13 @@ export default function Home() {
     setSearchTerm(e.target.value);
   };
 
-  // Returns true if the searchTerm is found within the target string
-  const productMatchesSearch = (target: string, searchTerm: string): boolean =>
-    target.toLowerCase().includes(searchTerm.toLowerCase());
+  const searchTermFoundInProductTitle = (
+    target: string,
+    query: string
+  ): boolean => {
+    console.log({ target, query });
+    return target.toLowerCase().includes(query.toLowerCase());
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -86,95 +100,105 @@ export default function Home() {
         const data = await getProducts();
         setProducts(data);
       } catch (error) {
-        console.error('Error fetching api: ', (error as Error).message);
+        console.error(
+          'Error calling getProducts(): ',
+          (error as Error).message
+        );
         setError(error as Error);
       } finally {
         setLoading(false);
       }
     };
-
     fetchData();
   }, []);
 
-  if (loading) return <div>Loading...</div>;
-  if (error) return <div>Error fetching data...</div>;
-  if (products.length === 0) return <div>No products fetched...</div>;
-
-  // Returns the filtered products that match the category filter and the search term
-  const filteredProducts = [...products].filter((product) => {
-    if (filteredCategory === 'all')
-      return productMatchesSearch(product.title, debouncedSearch);
-    return (
-      product.category === filteredCategory &&
-      productMatchesSearch(product.title, debouncedSearch)
-    );
-  });
-
-  const sortedProducts = [...filteredProducts].sort((a, b) => {
-    if (sortBy === 'price-desc') return b.price - a.price;
-    if (sortBy === 'price-asc') return a.price - b.price;
-    if (sortBy === 'name-asc') return b.title.localeCompare(a.title);
-    if (sortBy === 'name-desc') return a.title.localeCompare(b.title);
-    return 0; // sortBy === 'none'
-  });
-
-  // Removes duplicate categories from the fetched products
-  const filteredCategories = [
+  const categories = [
     'all',
-    ...new Set(products.map((product) => product.category)),
+    ...Array.from(new Set([...products].map((product) => product.category))),
   ];
 
-  console.log({
-    filteredProducts,
-    searchTerm,
-    filteredCategory,
-    filteredCategories,
-    sortedProducts,
+  // Filtering products by category filter
+  const filteredProducts = [...products].filter((product) => {
+    if (categoryFilter === 'all') return true;
+    if (!product) return false;
+    return product.category === categoryFilter;
   });
+
+  // Filtering products by debouncedSearchTerm
+  const searchedProducts = [...filteredProducts].filter((product) => {
+    return searchTermFoundInProductTitle(product.title, debouncedSearchTerm);
+  });
+
+  // Sortying products by sort option
+  const sortedProducts = [...searchedProducts].sort((a, b) => {
+    if (sortBy === 'price-asc') return a.price - b.price;
+    else if (sortBy === 'price-desc') return b.price - a.price;
+    else if (sortBy === 'name-asc') return a.title.localeCompare(b.title);
+    else if (sortBy === 'name-desc') return b.title.localeCompare(a.title);
+    else return 0; // sortBy === 'none'
+  });
+
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p>Error loading products</p>;
+  if (products.length === 0) return <p>No products fetched</p>;
 
   return (
     <div>
       <h1>Product List</h1>
+      {/* Filter Dropdown */}
+      <select onChange={handleChangeFilterCategory} value={categoryFilter}>
+        {categories.map((category) => (
+          <option key={category} value={category}>
+            {category}
+          </option>
+        ))}
+      </select>
+      {/* Sort By Dropdown */}
+      <select onChange={handleSortBy} value={sortBy}>
+        <option key={'price-asc'} value={'price-asc'}>
+          Price: Lowest to Highest
+        </option>
+        <option key={'price-desc'} value={'price-desc'}>
+          Price: Highest to Lowest
+        </option>
+        <option key={'name-asc'} value={'name-asc'}>
+          Name: A-Z
+        </option>
+        <option key={'name-desc'} value={'name-desc'}>
+          Name: Z-A
+        </option>
+        <option key={'none'} value={'none'}>
+          None
+        </option>
+      </select>
       {/* Search Bar */}
       <input
         value={searchTerm}
         onChange={handleSearch}
         placeholder="Search products"
       />
-      {/* Filter Dropdown */}
-      <select onChange={handleFilterCategory} value={filteredCategory}>
-        {filteredCategories.map((category, i) => {
-          return (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          );
-        })}
-      </select>
-      {/* Sort By Price Dropdown */}
-      <select onChange={handleSort}>
-        <option value={'price-desc'}>Price: Highest to Lowest</option>
-        <option value={'price-asc'}>Price: Lowest to Highest</option>
-        <option value={'name-asc'}>Alphabetical: Z to A</option>
-        <option value={'name-desc'}>Alphabetical: A to Z</option>
-        <option value={'none'}>No sort</option>
-      </select>
       {/* Product List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <ul
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '20px',
+        }}
+      >
         {sortedProducts.length === 0 ? (
-          <div>No products match your search</div>
+          <li>No products found</li>
         ) : (
           sortedProducts.map((product) => {
             return (
-              <div key={product.id}>
+              <li key={product.id} style={{}}>
                 <p>Title: {product.title}</p>
-                <p>Category: {product.category}</p>
+                <p>📦 Category: {product.category}</p>
                 <p>💵 Price: {product.price}</p>
-              </div>
+              </li>
             );
           })
         )}
-      </div>
+      </ul>
     </div>
   );
 }
