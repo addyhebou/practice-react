@@ -1,69 +1,55 @@
-export const MENU_ITEMS = [
+import { Review, SortByKey } from './page';
+
+export const INITIAL_REVIEWS = [
   {
     id: 1,
-    name: 'Classic Burger',
-    price: 12.99,
-    description: 'Beef patty with lettuce, tomato, onion',
-    image: 'https://picsum.photos/seed/burger/300/200',
-    category: 'Mains',
-    modifiers: [
-      { id: 1, name: 'Extra Cheese', price: 1.5 },
-      { id: 2, name: 'Bacon', price: 2.0 },
-      { id: 3, name: 'Avocado', price: 1.5 },
-    ],
+    name: 'John Doe',
+    rating: 5,
+    text: 'Excellent product! Highly recommend.',
+    timestamp: Date.now() - 86400000, // 1 day ago
   },
   {
     id: 2,
-    name: 'Caesar Salad',
-    price: 8.99,
-    description: 'Romaine lettuce, parmesan, croutons',
-    image: 'https://picsum.photos/seed/salad/300/200',
-    category: 'Appetizers',
-    modifiers: [
-      { id: 4, name: 'Add Chicken', price: 3.0 },
-      { id: 5, name: 'Extra Dressing', price: 0.5 },
-    ],
+    name: 'Jane Smith',
+    rating: 4,
+    text: 'Good quality, fast shipping.',
+    timestamp: Date.now() - 172800000, // 2 days ago
   },
   {
     id: 3,
-    name: 'Margherita Pizza',
-    price: 14.99,
-    description: 'Fresh mozzarella, basil, tomato sauce',
-    image: 'https://picsum.photos/seed/pizza/300/200',
-    category: 'Mains',
-    modifiers: [
-      { id: 6, name: 'Extra Cheese', price: 2.0 },
-      { id: 7, name: 'Pepperoni', price: 2.5 },
-    ],
-  },
-  {
-    id: 4,
-    name: 'Chocolate Cake',
-    price: 6.99,
-    description: 'Rich chocolate layer cake',
-    image: 'https://picsum.photos/seed/cake/300/200',
-    category: 'Desserts',
-    modifiers: [],
-  },
-  {
-    id: 5,
-    name: 'French Fries',
-    price: 4.99,
-    description: 'Crispy golden fries',
-    image: 'https://picsum.photos/seed/fries/300/200',
-    category: 'Appetizers',
-    modifiers: [
-      { id: 8, name: 'Truffle Oil', price: 2.0 },
-      { id: 9, name: 'Cheese Sauce', price: 1.5 },
-    ],
-  },
-  {
-    id: 6,
-    name: 'Grilled Salmon',
-    price: 18.99,
-    description: 'Atlantic salmon with vegetables',
-    image: 'https://picsum.photos/seed/salmon/300/200',
-    category: 'Mains',
-    modifiers: [{ id: 10, name: 'Extra Vegetables', price: 2.0 }],
+    name: 'Bob Johnson',
+    rating: 3,
+    text: 'Average. Could be better.',
+    timestamp: Date.now() - 259200000, // 3 days ago
   },
 ];
+
+// Average rating
+export const avgRating = (reviews: Review[]) =>
+  reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+
+// Rating breakdown
+export const breakdown = (reviews: Review[]) =>
+  [5, 4, 3, 2, 1].map((stars) => ({
+    stars,
+    count: reviews.filter((r) => r.rating === stars).length,
+    percentage:
+      (reviews.filter((r) => r.rating === stars).length / reviews.length) * 100,
+  }));
+
+// Sort
+export const sorted = (reviews: Review[], sortBy: SortByKey) => {
+  if (sortBy === 'none') return [...reviews];
+  return [...reviews].sort((a, b) =>
+    sortBy === 'recent' ? b.timestamp - a.timestamp : b.rating - a.rating
+  );
+};
+
+// Time ago
+export const timeAgo = (timestamp: number) => {
+  const days = Math.floor((Date.now() - timestamp) / 86400000);
+  return days === 0 ? 'Today' : days === 1 ? '1 day ago' : `${days} days ago`;
+};
+
+export const canSubmit = (name: string, reviewText: string, rating: number) =>
+  name.trim().length > 0 && reviewText.trim().length > 0 && rating > 0;
