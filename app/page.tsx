@@ -5,21 +5,42 @@
 
 Menu Display
 
-Fetch menu items from API
-Display: image, name, price, description
-Group by category (Appetizers, Mains, Desserts)
-Show item count per category ✅ 14min
+Fetch menu items from API ✅ 10min
+Display: image, name, price, description ✅ 10min
+Group by category (Appetizers, Mains, Desserts) ✅ 10min
+Show item count per category 
+
+┌──────────────────────────────────────────────────┐
+│  🍔 Restaurant Name            Cart (3 items) 🛒 │
+├──────────────────────────────────────────────────┤
+│  [All] [Appetizers] [Mains] [Desserts]          │
+├──────────────────────────────────────────────────┤
+│  APPETIZERS (2)                                  │
+│  ┌─────────┐  ┌─────────┐                       │
+│  │  [img]  │  │  [img]  │                       │
+│  │ Caesar  │  │ Fries   │                       │
+│  │ Salad   │  │ $4.99   │                       │
+│  │ $8.99   │  └─────────┘                       │
+│  └─────────┘                                     │
+│                                                  │
+│  MAINS (3)                                       │
+│  ┌─────────┐  ┌─────────┐  ┌─────────┐         │
+│  │  [img]  │  │  [img]  │  │  [img]  │         │
+│  │ Burger  │  │ Pizza   │  │ Salmon  │         │
+│  │ $12.99  │  │ $14.99  │  │ $18.99  │         │
+│  └─────────┘  └─────────┘  └─────────┘         │
+└──────────────────────────────────────────────────┘
 
 
 Item Customization Modal
 
-Click an item to open customization modal ✅ 22min
-Show item details (image, name, price, description) ✅ 22min
-Add quantity selector (1-10) ✅ 27min
+Click an item to open customization modal ✅ 21min
+Show item details (image, name, price, description) ✅ 21min
+Add quantity selector (1-10)  ✅ 26min
 Optional: "Special Instructions" text field
-Calculate and show total price (price × quantity)  ✅ 28min
-"Add to Cart" button ✅ 59min
-modifiers: ✅ 56min
+Calculate and show total price (price × quantity) ✅ 28min
+"Add to Cart" button  ✅ 2min
+modifiers:  ✅ 21min
 
 
 Click item → Modal opens:
@@ -47,12 +68,12 @@ Click item → Modal opens:
 
 Shopping Cart
 
-Display cart items with: name, quantity, price, subtotal  ✅70min
-Show cart total ✅84min
-Remove item from cart ✅75min
-Update quantity inline (+ / - buttons)  ✅70min
-Empty cart message ✅85min
-Cart badge showing item count ✅85min
+Display cart items with: name, quantity, price, subtotal  ✅ 47min
+Show cart total ✅ 68min
+Remove item from cart ✅ 64min
+Update quantity inline (+ / - buttons)  ✅ 61min
+Empty cart message ✅ 69min
+Cart badge showing item count  ✅ 70min
 
 ┌────────────────────────────────────────────────┐
 │  🍔 Restaurant Menu            Cart (3) 🛒     │
@@ -89,9 +110,9 @@ Display with 2 decimal places
 
 Modal Controls
 
-Close modal with X button or clicking outside
-ESC key to close
-Can't add item with quantity 0
+Close modal with X button or clicking outside✅ 74min
+ESC key to close✅ 74min
+Can't add item with quantity 0✅ 70min
  */
 
 import { lazy, useEffect, useState } from 'react';
@@ -102,6 +123,7 @@ interface Modifier {
   name: string;
   price: number;
 }
+0;
 interface CartItem {
   id: number; // unique cart item ID (not menu item ID!)
   menuItemId: number;
@@ -128,16 +150,20 @@ interface Cart {
   cartItems: CartItem[];
 }
 
+const getMenuItems = () => {
+  return MENU_ITEMS;
+};
+
 export default function Home() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [modalQuantity, setModalQuantity] = useState(1);
   const [selectedModifiers, setSelectedModifiers] = useState<number[]>([]);
-  const [specialInstructions, setSpecialInstructions] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [cart, setCart] = useState<Cart>({ id: Date.now(), cartItems: [] });
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [modalModiferSum, setModalModiferSum] = useState<number>(0);
 
   const calculateItemTotal = () => {
     if (!selectedItem) return 0;
@@ -149,98 +175,107 @@ export default function Home() {
     return (basePrice + modifierTotal) * modalQuantity;
   };
 
-  const handleSelectItem = (itemID: number) => {
+  const handleSelect = (itemID: number) => {
     setSelectedModifiers([]);
     const item = menuItems.find((item) => item.id === itemID);
-    if (!item) throw new Error(`Coultnot find menu item with ID: ${itemID}`);
+    if (!item) throw new Error('Item with ID does not exist');
     setSelectedItem(item);
     setIsModalOpen(true);
   };
 
-  const handleQuantity = (action: '+' | '-') => {
-    setModalQuantity((quantity) =>
-      action === '+' ? Math.min(quantity + 1, 10) : Math.max(1, quantity - 1)
-    );
-  };
-  const handleCartQuantity = (cartItemID: number, action: '+' | '-') => {
-    setCart({
-      ...cart,
-      cartItems: cart.cartItems.map((item) =>
-        item.id === cartItemID
-          ? {
-              ...item,
-              quantity:
-                action === '+'
-                  ? Math.min(item.quantity + 1, 10)
-                  : Math.max(1, item.quantity - 1),
-            }
-          : item
-      ),
-    });
-  };
-
-  const handleRemoveItem = (cartItemID: number) => {
-    setCart({
-      ...cart,
-      cartItems: cart.cartItems.filter(
-        (cartItem) => cartItem.id !== cartItemID
-      ),
-    });
-  };
-
-  const handleSetModifier = (e: React.ChangeEvent<HTMLFormElement>) => {
+  const handleAddOrRemoveModifier = (modifierID: number) => {
     if (!selectedItem) throw new Error('Item must be selected first');
-    const targetItem = menuItems.find((item) => item.id === selectedItem.id);
-    if (!targetItem)
-      throw new Error(`No menu item with id: ${selectedItem.id} exists`);
-    const modifier = targetItem.modifiers.find(
-      (modifier) => modifier.name === e.target.value
+    const targetModifier = selectedItem.modifiers.find(
+      (modifier) => modifier.id === modifierID
     );
-    if (!modifier)
-      throw new Error(`No modifier with name: ${e.target.value} exists`);
-    selectedModifiers.includes(modifier.id)
-      ? setSelectedModifiers(
-          [...selectedModifiers].filter((id) => id !== modifier.id)
-        )
-      : setSelectedModifiers([...selectedModifiers, modifier.id]);
+    if (!targetModifier) throw new Error('Modifier ID not found');
+    if (selectedModifiers.includes(modifierID)) {
+      setSelectedModifiers(selectedModifiers.filter((id) => id !== modifierID));
+      setModalModiferSum(modalModiferSum - targetModifier.price);
+    } else {
+      setSelectedModifiers([...selectedModifiers, modifierID]);
+      setModalModiferSum(modalModiferSum + targetModifier.price);
+    }
+  };
+
+  const handleChangeQuantity = (action: '+' | '-') => {
+    setModalQuantity(
+      action === '+'
+        ? Math.min(10, modalQuantity + 1)
+        : Math.max(1, modalQuantity - 1)
+    );
+  };
+
+  const handleCartChangeQuantity = (cartItemID: number, action: '+' | '-') => {
+    setCartItems(
+      cartItems.map((cartItem) => {
+        if (cartItem.id !== cartItemID) return cartItem;
+        const newQuantity =
+          action === '+'
+            ? Math.min(10, cartItem.quantity + 1)
+            : Math.max(1, cartItem.quantity - 1);
+        const newSubtotal =
+          (cartItem.subtotal / cartItem.quantity) * newQuantity;
+        console.log({ cartItem, newQuantity, newSubtotal });
+        return { ...cartItem, quantity: newQuantity, subtotal: newSubtotal };
+      })
+    );
+  };
+
+  const handleRemoveCartItem = (cartItemID: number) => {
+    setCartItems(cartItems.filter((cartItem) => cartItem.id !== cartItemID));
   };
 
   const handleAddToCart = () => {
-    if (!selectedItem) throw new Error('Item must be selected');
-    const modifierPrices = selectedModifiers.map((id) => {
-      const modifier: Modifier | undefined = selectedItem.modifiers.find(
-        (modifier) => modifier.id === id
-      );
-      if (!modifier) throw new Error(`No modifier with id: ${id} exists`);
-      return modifier.price;
+    if (!selectedItem) throw new Error('Item must be selected first');
+    const newSelectedModifiers = selectedItem.modifiers.filter((modifier) => {
+      return selectedModifiers.includes(modifier.id);
     });
-    const reducedModifierTotal = modifierPrices.reduce(
-      (acc, val) => acc + val,
-      0
+    const modifierAdditionalPrices = newSelectedModifiers.map(
+      (modifier) => modifier.price
     );
+
+    const subtotal = calculateItemTotal();
+
     const newCartItem: CartItem = {
       id: Date.now(),
       menuItemId: selectedItem.id,
       name: selectedItem.name,
-      price: selectedItem.price + reducedModifierTotal,
+      price: selectedItem.price,
       quantity: modalQuantity,
-      selectedModifiers: selectedItem.modifiers,
-      subtotal: (selectedItem.price + reducedModifierTotal) * modalQuantity,
+      selectedModifiers: newSelectedModifiers,
+      subtotal,
     };
-    setCart({ ...cart, cartItems: [...cart.cartItems, newCartItem] });
+    setCartItems([...cartItems, newCartItem]);
+    // Resets state
     setSelectedItem(null);
     setModalQuantity(1);
-    setSelectedModifiers([]);
     setIsModalOpen(false);
+    setSelectedModifiers([]);
   };
 
+  const handleKeyPress = (e: KeyboardEvent) => {
+    console.log(e.key);
+    if (e.key === 'Escape' || e.key.toLowerCase() === 'x') {
+      e.preventDefault();
+      // Resets state
+      setSelectedItem(null);
+      setModalQuantity(1);
+      setIsModalOpen(false);
+      setSelectedModifiers([]);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      handleAddToCart();
+    }
+  };
   useEffect(() => {
-    const fetchData = () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
-        setMenuItems(MENU_ITEMS as MenuItem[]);
+        const data = getMenuItems();
+        setMenuItems(data);
       } catch (error) {
-        console.error('Error laoding data: ', error);
+        console.error('Error loading data: ', error);
         setError(error as Error);
       } finally {
         setLoading(false);
@@ -249,113 +284,118 @@ export default function Home() {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [handleKeyPress]);
+
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error loading...</p>;
-  if (menuItems.length === 0) return <p>No menu items...</p>;
+  if (error) return <p>Error loading data...</p>;
+  if (menuItems.length === 0) return <p>No menu items returned...</p>;
 
   const categories = Array.from(
-    new Set([...menuItems].map((item) => item.category))
+    new Set(menuItems.map((menuItem) => menuItem.category))
   );
 
-  const totalsForEachItem = cart.cartItems.map(
-    (cartItem) => cartItem.price * cartItem.quantity
-  );
-  const subTotal = totalsForEachItem.reduce((acc, val) => acc + val, 0);
-  const tax = 0.08 * subTotal;
+  const modalSubtotal = selectedItem
+    ? selectedItem.price * modalQuantity + modalModiferSum
+    : 0;
+
+  const cartSubtotal = cartItems
+    .map((cartItem) => cartItem.subtotal)
+    .reduce((acc, val) => acc + val, 0);
+  const tax = 0.08 * cartSubtotal;
   const delivery = 5;
-  const total = subTotal + tax + delivery;
+  const total = cartSubtotal + tax + delivery;
+
   return (
     <div>
       <h1>🍔 Restaurant Name </h1>
       {categories.map((category) => {
-        const items = menuItems.filter((item) => item.category === category);
-        const count = items.length;
         return (
-          <div>
-            <h2>
-              {category} ({count})
-              <ul>
-                {items.map((item) => (
-                  <li onClick={() => handleSelectItem(item.id)}>
-                    <img src={item.image} alt={item.description} width={100} />
-                    <p>{item.name}</p>
-                    <p>💵${item.price}</p>
-                  </li>
-                ))}
-              </ul>
-            </h2>
+          <div style={{ display: 'flex', flexDirection: 'row', gap: '40px' }}>
+            <h2>{category}</h2>
+            {menuItems.map((menuItem) => {
+              return (
+                menuItem.category === category && (
+                  <div
+                    key={menuItem.id}
+                    onClick={() => handleSelect(menuItem.id)}
+                  >
+                    <img
+                      src={menuItem.image}
+                      alt={menuItem.description}
+                      width={100}
+                    />
+                    <p>{menuItem.name}</p>
+                    <p>${menuItem.price}</p>
+                  </div>
+                )
+              );
+            })}
           </div>
         );
       })}
       {/* Modal */}
       {isModalOpen && selectedItem && (
         <div>
-          <h2>{selectedItem.name}</h2>
-          <img
-            src={selectedItem.image}
-            alt={selectedItem.description}
-            width={100}
-          />
+          <p>{selectedItem.name}</p>
           <p>{selectedItem.description}</p>
           {selectedItem.modifiers.map((modifier) => {
             return (
-              <form onChange={handleSetModifier}>
+              <div key={modifier.id}>
                 <input
                   type="checkbox"
-                  id={modifier.id.toString()}
-                  name={modifier.name}
                   value={modifier.name}
+                  id={modifier.id.toString()}
+                  onChange={() => handleAddOrRemoveModifier(modifier.id)}
+                  checked={selectedModifiers.includes(modifier.id)}
                 />
-                <label htmlFor={modifier.id.toString()}>{modifier.name}</label>
-              </form>
+                <label htmlFor={modifier.id.toString()}>
+                  {modifier.name} (+{modifier.price})
+                </label>
+              </div>
             );
           })}
-          <p>Quantity: </p>
-          <button onClick={() => handleQuantity('-')}>-</button>
+          <button onClick={() => handleChangeQuantity('-')}>-</button>
           <p>{modalQuantity}</p>
-          <button onClick={() => handleQuantity('+')}>+</button>
-          <p>Total: ${calculateItemTotal().toFixed(2)}</p>
-          <button onClick={handleAddToCart}>Add To Cart</button>
+          <button onClick={() => handleChangeQuantity('+')}>+</button>
+          <p>Total: ${modalSubtotal.toFixed(2)}</p>
+          <button onClick={handleAddToCart}>Add to Cart</button>
         </div>
       )}
       {/* Cart */}
-      <div>
-        <h2>Your Cart ({cart.cartItems.length})</h2>
-        {cart.cartItems.length === 0 ? (
-          <p>Empty cart</p>
-        ) : (
-          <ul>
-            {cart.cartItems.map((item) => {
-              return (
-                <li>
-                  <p>{item.name}</p>
-                  <p>
-                    +{' '}
-                    {item.selectedModifiers
-                      .map((modifier) => modifier.name)
-                      .join(', ')}
-                  </p>
-                  <button onClick={() => handleCartQuantity(item.id, '-')}>
-                    -
-                  </button>
-                  <p>{item.quantity}</p>
-                  <button onClick={() => handleCartQuantity(item.id, '+')}>
-                    +
-                  </button>
-                  <p>💵${(item.price * item.quantity).toFixed(2)}</p>
-                  <button onClick={() => handleRemoveItem(item.id)}>
-                    Remove
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p>Subtotal: ${subTotal.toFixed(2)} </p>
-        <p>Tax (8%): ${tax.toFixed(2)} </p>
-        <p>Delivery: ${delivery.toFixed(2)} </p>
-        <p>TOTAL: {total.toFixed(2)} </p>
-      </div>
+      <h1>Your Cart ({cartItems.length})</h1>
+      {cartItems.length === 0 ? (
+        <p>Empty cart...</p>
+      ) : (
+        cartItems.map((cartItem) => {
+          return (
+            <div style={{ display: 'flex', flexDirection: 'row', gap: '40px' }}>
+              <p>{cartItem.name}</p>
+              <p>${cartItem.subtotal.toFixed(2)}</p>
+              <button
+                onClick={() => handleCartChangeQuantity(cartItem.id, '-')}
+              >
+                -
+              </button>
+              <p>{cartItem.quantity}</p>
+              <button
+                onClick={() => handleCartChangeQuantity(cartItem.id, '+')}
+              >
+                +
+              </button>
+              <button onClick={() => handleRemoveCartItem(cartItem.id)}>
+                Remove
+              </button>
+            </div>
+          );
+        })
+      )}
+      <p>Subtotal: {cartSubtotal.toFixed(2)}</p>
+      <p>Tax (8%): {tax.toFixed(2)}</p>
+      <p>Delivery: {delivery.toFixed(2)}</p>
+      <p>TOTAL: {total.toFixed(2)}</p>
     </div>
   );
 }
