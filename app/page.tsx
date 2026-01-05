@@ -134,18 +134,18 @@ const getImages = async () => {
   return response.json();
 };
 
-const getColor = (dotIndex: number, currentIndex: number) => {
-  if (dotIndex === currentIndex) return 'black';
-  return 'white';
-};
-
-const getBorder = (dotIndex: number, currentIndex: number) => {
-  if (dotIndex === currentIndex) return '3px solid blue';
-  return '1px solid grey';
-};
-const getOpacity = (dotIndex: number, currentIndex: number) => {
-  if (dotIndex === currentIndex) return '1';
-  return '0.7';
+const getStyleProperties = (dotIndex: number, currentIndex: number) => {
+  return dotIndex === currentIndex
+    ? {
+        background: 'black',
+        border: '3px solid blue',
+        opacity: '1',
+      }
+    : {
+        background: 'white',
+        border: '1px solid grey',
+        opacity: '0.7',
+      };
 };
 
 export default function Home() {
@@ -238,6 +238,7 @@ export default function Home() {
   const currentImage = isNaN(currentPageIndex)
     ? images[0]
     : images[currentPageIndex];
+
   return (
     <div>
       <h1>Carousel</h1>
@@ -266,6 +267,10 @@ export default function Home() {
         }}
       >
         {images.map((image, i) => {
+          const { background, border, opacity } = getStyleProperties(
+            i,
+            currentPageIndex
+          );
           return (
             <div key={image.id}>
               <div
@@ -274,7 +279,7 @@ export default function Home() {
                   width: '20px',
                   height: '20px',
                   borderRadius: '200px',
-                  background: getColor(i, currentPageIndex),
+                  background,
                   border: '2px solid black',
                   transition: 'all 0.5s ease-in-out',
                 }}
@@ -285,8 +290,8 @@ export default function Home() {
                 width={100}
                 alt={'Image for: ' + image.author}
                 style={{
-                  border: getBorder(i, currentPageIndex),
-                  opacity: getOpacity(i, currentPageIndex),
+                  border,
+                  opacity,
                   cursor: 'pointer',
                 }}
                 onClick={() => handleNavigateToImage(i)}
