@@ -1,235 +1,209 @@
 'use client';
 
+import { NEXT_CACHE_REVALIDATE_TAG_TOKEN_HEADER } from 'next/dist/lib/constants';
 import { useEffect, useState } from 'react';
-import { formatTime, MOCK_ORDERS } from './constants';
 
 /**
  * 
- * @returns /**
- * Your Challenge: DoorDash Order Status Tracker
+ * 
+ * Your Challenge: Image Slideshow
 Time Limit: 45 minutes
-Scenario: Build a real-time order tracking interface showing order progress from placement to delivery.
+Scenario: Build an image carousel/slideshow for a product gallery.
 
 Requirements:
 Core Features (Must Complete):
 
-Order Display
+Fetch Images from API
 
-Fetch order from API  ✅15min
-Show: order number, restaurant name, items list, subtotal, tax, delivery fee, total ✅15min
-Show order timestamp (when placed)   ✅15min
-
-
-Status Timeline
-
-4 stages: "Order Placed" → "Preparing" → "Out for Delivery" → "Delivered"// //✅34min
-Visual progress bar showing current stage// //✅34min
-Highlight completed stages (green)/ //✅34min
-Show current stage (blue, pulsing) //✅34min
-Show pending stages (gray)//  //✅34min
-Display stage names under progress bar // //✅34min
+Display images from API ✅1. 14min
+Show loading state ✅1. 14min
+Handle errors ✅1. 14min
 
 
-Status Controls
+Navigation Controls
 
-"Advance Status" button to simulate order progression //✅21min
-Button disabled when order is "Delivered"// //✅23min
-Each click moves to next stage// //✅21min
-
-
-Estimated Time
-
-Show ETA for delivery (e.g., "Estimated delivery: 6:45 PM") // //✅25min
-Calculate ETA: current time + (remaining stages × 10 minutes)/// //✅25min
-Update ETA when status advances// / //✅25min
+Previous button (goes to previous image) ✅1. 14min
+Next button (goes to next image) ✅1. 14min
+Loop: after last image, go back to first ✅1. 14min
+Loop: before first image, go to last ✅1. 14min
 
 
-Driver Info (when "Out for Delivery")
+Dot Indicators
 
-Only show when status = "Out for Delivery" //  //✅27min
-Display: driver name, vehicle type, rating// //✅27min
-Show "Driver on the way!" message// //✅27min
-
-
-
-Shwo next order //✅35min
+Show dots at bottom (one per image) ✅2. 19min
+Highlight current dot ✅2. 19min
+Click dot to jump to that image ✅3. 21min
 
 
+Auto-Play
+
+Automatically advance every 3 seconds ✅4. 32min
+Pause auto-play when hovering over image
+Resume when mouse leaves
 
 
-API to Use:
-Mock Order API:
-https://api.jsonplaceholder.typicode.com/posts/1
+Image Display
 
-  {
-    orderId: 'DD-1001',
-    restaurant: 'Chipotle Mexican Grill',
-    items: [
-      { name: 'Burrito Bowl', price: 12.99, quantity: 1 },
-      { name: 'Chips & Guac', price: 4.5, quantity: 1 },
-    ],
-    subtotal: 17.49,
-    tax: 1.4,
-    deliveryFee: 2.99,
-    total: 21.88,
-    placedAt: 1767482880000,
-    status: 3,
-    driver: { name: 'Sarah Johnson', vehicle: 'Honda Civic', rating: 4.9 },
-  },
+Show current image (large)
+Show image author name below image
+Smooth transitions between images
+┌──────────────────────────────────────────┐
+│                                          │
+│           [Large Image Here]             │
+│                                          │
+│         Photo by: John Smith             │
+│                                          │
+│     [◄ Prev]         [Next ►]           │
+│                                          │
+│         ○ ○ ● ○ ○                       │
+│                                          │
+
+https://picsum.photos/v2/list?page=1&limit=5
+└──────────────────────────────────────────┘
+
+{
+    "id": "0",
+    "author": "Alejandro Escamilla",
+    "width": 5000,
+    "height": 3333,
+    "url": "https://unsplash.com/photos/yC-Yzbqy7PY",
+    "download_url": "https://picsum.photos/id/0/5000/3333"
+}
 
 
 
-## Expected UI:
-```
-┌─────────────────────────────────────────────┐
-│  ORDER #1                                    │
-│  Chipotle Mexican Grill                      │
-│  Placed at: 5:35 PM                          │
-├─────────────────────────────────────────────┤
-│  ORDER STATUS                                │
+Your Challenge: Extend Your Carousel
+Time Limit: 30 minutes
+Scenario: You built a basic carousel in the phone screen. Now add these features for the onsite.
+
+Requirements:
+Extension 1: Thumbnail Navigation (10 min target)
+
+Show a row of small thumbnail images below the main image//✅ 4min
+Each thumbnail is 100px wide//✅ 4min
+Current thumbnail has a blue border (3px solid)//✅ 4min
+Other thumbnails have gray border (1px solid)//✅ 4min
+Clicking a thumbnail jumps to that image//✅ 4min
+Thumbnails should be slightly transparent (0.7) when not selected //✅ 4min
+
+Extension 2: Keyboard Navigation (10 min target) //shouldve been at the 7 min mark but i confuse keypress with keydownsmh...
+
+Left arrow key → previous image //✅ 10min
+Right arrow key → next image//✅ 10min
+Escape key → pause auto-play//✅ 10min
+Space bar → toggle pause/play//✅ 10min
+Clean up event listener properly//✅ 10min
+
+Extension 3: Smooth Transitions (10 min target)
+
+Add fade transition when changing images //✅ 12min
+Use CSS transition with 0.5s duration//✅ 12min
+Images should fade out/in smoothly//✅ 12min
+Maintain proper image sizing during transition//✅ 12min
+
+┌──────────────────────────────────────────────┐
 │                                              │
-│  ●━━━━●━━━━●━━━━●                           │
-│  ✓     ✓     🔵    ○                        │
-│  Placed Preparing Out  Delivered             │
-│                  for                         │
-│                Delivery                      │
+│          [Main Image - Large]                │
 │                                              │
-│  🚗 Driver on the way!                       │
-│  Sarah Johnson • Honda Civic • ⭐ 4.9       │
+│         Photo by: John Smith                 │
 │                                              │
-│  Estimated delivery: 6:05 PM                 │
+│     [◄ Prev]    Status    [Next ►]          │
 │                                              │
-│  [Advance Status]                            │
-├─────────────────────────────────────────────┤
-│  ORDER ITEMS                                 │
-│  1x Burrito Bowl           $12.99            │
-│  1x Chips & Guac            $4.50            │
-│  ─────────────────────────────────           │
-│  Subtotal:                 $17.49            │
-│  Tax:                       $1.40            │
-│  Delivery Fee:              $2.99            │
-│  ─────────────────────────────────           │
-│  TOTAL:                    $21.88            │
-└─────────────────────────────────────────────┘
-```
-
----
-
-## Technical Requirements:
-
-### **Status Stage Indices:**
-```
-0 = "Order Placed"
-1 = "Preparing"  
-2 = "Out for Delivery"
-3 = "Delivered"
-```
-
-### **Progress Bar Logic:**
-```
-For each stage (0-3):
-  - If stage < currentStatus: completed (green)
-  - If stage === currentStatus: active (blue, pulsing)
-  - If stage > currentStatus: pending (gray)
-```
-
-### **ETA Calculation:**
-```
-remainingStages = 3 - currentStatus
-minutesRemaining = remainingStages * 10
-etaTime = currentTime + (minutesRemaining * 60 * 1000)
-```
-
-### **Driver Info Display:**
-```
-Only show driver section when currentStatus === 2 (Out for Delivery)
-
-
- {
-    orderId: 'DD-1009',
-    restaurant: 'Five Guys',
-    items: [
-      { name: 'Bacon Cheeseburger', price: 12.19, quantity: 1 },
-      { name: 'Little Fries', price: 5.39, quantity: 1 },
-    ],
-    subtotal: 17.58,
-    tax: 1.41,
-    deliveryFee: 3.99,
-    total: 22.98,
-    placedAt: Date.now() - 150000,
-    status: 0,
-    driver: null,
-  },
+│         ○ ○ ● ○ ○                           │
+│                                              │
+│  [thumb] [thumb] [THUMB] [thumb] [thumb]    │
+│    0.7      0.7     1.0     0.7     0.7     │
+│   gray    gray    blue    gray    gray      │
+│                                              │
+│  Keyboard: ← → to navigate, ESC/Space       │
+└──────────────────────────────────────────────┘
  */
 
-enum OrderStatus {
-  OrderPlaced = 0,
-  Preparing = 1,
-  OutForDelivery = 2,
-  Delivered = 3,
-}
-interface Item {
-  name: string;
-  price: number;
-  quantity: number;
+interface Image {
+  id: string;
+  author: string;
+  width: number;
+  height: number;
+  url: string;
+  download_url: string;
 }
 
-interface Driver {
-  name: string;
-  vehicle: string;
-  rating: number;
-}
-
-interface Order {
-  orderId: string;
-  restaurant: string;
-  items: Item[];
-  subtotal: number;
-  tax: number;
-  deliveryFee: number;
-  total: number;
-  placedAt: number;
-  status: OrderStatus;
-  driver: Driver;
-}
-
-const getOrders = async () => {
-  const response = await fetch('api');
-  if (!response.ok) throw new Error();
+const getImages = async () => {
+  const response = await fetch('https://picsum.photos/v2/list?page=1&limit=5');
+  if (!response.ok) throw new Error('Error fetching data');
   return response.json();
 };
 
+const getColor = (dotIndex: number, currentIndex: number) => {
+  if (dotIndex === currentIndex) return 'black';
+  return 'white';
+};
+
+const getBorder = (dotIndex: number, currentIndex: number) => {
+  if (dotIndex === currentIndex) return '3px solid blue';
+  return '1px solid grey';
+};
+const getOpacity = (dotIndex: number, currentIndex: number) => {
+  if (dotIndex === currentIndex) return '1';
+  return '0.7';
+};
+
 export default function Home() {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [images, setImages] = useState<Image[]>([]);
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currentOrderIndex, setCurrentOrderIndex] = useState(0);
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
+  const [pause, setPause] = useState(false);
 
-  const handleAdvanceStatus = () => {
-    setOrders(
-      orders.map((order, id) => {
-        if (id !== currentOrderIndex) return order;
-        return { ...order, status: order.status + 1 };
-      })
-    );
+  const handleNavigate = (action: 'prev' | 'next') => {
+    action === 'prev'
+      ? setCurrentPageIndex((page) =>
+          currentPageIndex === 0 ? images.length - 1 : page - 1
+        )
+      : setCurrentPageIndex((page) =>
+          page === images.length - 1 ? 0 : page + 1
+        );
   };
 
-  const handleShowNextOrder = () => {
-    currentOrderIndex < orders.length - 1 && setCurrentOrderIndex((i) => i + 1);
+  const handleNavigateToImage = (targetIndex: number) => {
+    setCurrentPageIndex(targetIndex);
+  };
+  const handleAutoPlay = (action: 'pause' | 'play') => {
+    if (action === 'pause') {
+      console.log('mouse over and pausing');
+      setPause(true);
+    } else {
+      console.log('mouse out and playing');
+      setPause(false);
+    }
+  };
+
+  const handleKeyPress = (e: KeyboardEvent) => {
+    console.log(e.key);
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      handleNavigate('prev');
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      handleNavigate('next');
+    } else if (e.key === 'Escape' || e.key === 'Esc') {
+      e.preventDefault();
+      setPause(true);
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      setPause((pause) => !pause);
+    }
   };
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        // const orders = await getOrders();
-        setOrders(
-          (MOCK_ORDERS as Order[]).map((order) => {
-            return { ...order, status: OrderStatus.OrderPlaced };
-          })
-        );
+        const data = await getImages();
+        console.log({ data });
+        setImages(data);
       } catch (error) {
-        console.error(error);
+        console.error('Error getting images: ', error);
         setError(error as Error);
       } finally {
         setLoading(false);
@@ -238,103 +212,91 @@ export default function Home() {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    if (pause) return;
+    const timer = setInterval(() => {
+      console.log('advancing');
+      setCurrentPageIndex((page) =>
+        page === images.length - 1 ? 0 : page + 1
+      );
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [pause, images.length]);
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyPress);
+    return () => {
+      window.removeEventListener('keydown', handleKeyPress);
+    };
+  }, [handleKeyPress]);
+
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error loading...</p>;
-  if (orders.length === 0) return <p>No orders returned...</p>;
+  if (images.length === 0) return <p>No images fetched...</p>;
+  if (isNaN(currentPageIndex)) return <p>Current index is not a number</p>;
 
-  const currentOrder = orders[currentOrderIndex];
-  const statusMessages = [
-    'Placed',
-    'Preparing',
-    'Out for Delivery',
-    'Delivered',
-  ];
-
-  const statusMessage = statusMessages[currentOrder.status];
-
-  const statusButtonDisabled = currentOrder.status === OrderStatus.Delivered;
-
-  const remainingStages = 3 - currentOrder.status;
-  const minutesRemaining = remainingStages * 10;
-  const estimatedDeliveryTime =
-    currentOrder.placedAt + minutesRemaining * 60 * 1000;
-
-  const showDriverInformation =
-    currentOrder.status === OrderStatus.OutForDelivery;
-
-  const getColor = (id: number) => {
-    if (currentOrder.status === id) return 'blue';
-    if (currentOrder.status > id) return 'green';
-    return 'grey';
-  };
-
-  const showNextOrderButton = currentOrder.status === OrderStatus.Delivered;
-
+  const currentImage = isNaN(currentPageIndex)
+    ? images[0]
+    : images[currentPageIndex];
   return (
     <div>
-      <h1>ORDER #{currentOrderIndex}</h1>
-      <p>{currentOrder.restaurant}</p>
-      <p>Placed at: {formatTime(currentOrder.placedAt)}</p>
-      <p>______________________</p>
-      <p>ORDER STATUS</p>
+      <h1>Carousel</h1>
+      <img
+        src={currentImage.url}
+        width={currentImage.width}
+        height={currentImage.height}
+        alt={currentImage.author}
+        onMouseOver={() => handleAutoPlay('pause')}
+        onMouseLeave={() => handleAutoPlay('play')}
+        style={{
+          border: '2px solid red',
+          transition: 'all 0.5s ease-in-out',
+        }}
+      />
+      <p>Photo by: {currentImage.author}</p>
+      <p>{currentImage.id}</p>
+      <div>
+        <button onClick={() => handleNavigate('prev')}>⬅️ Prev</button>
+        <button onClick={() => handleNavigate('next')}>Next ➡️</button>
+      </div>
       <div
         style={{
           display: 'flex',
           flexDirection: 'row',
-          gap: '10px',
         }}
       >
-        {statusMessages.map((message, id) => {
+        {images.map((image, i) => {
           return (
-            <div>
+            <div key={image.id}>
               <div
+                key={i}
                 style={{
-                  background: getColor(id),
-                  border: '2px solid white',
-                  height: '10px',
+                  width: '20px',
+                  height: '20px',
+                  borderRadius: '200px',
+                  background: getColor(i, currentPageIndex),
+                  border: '2px solid black',
+                  transition: 'all 0.5s ease-in-out',
                 }}
+                onClick={() => handleNavigateToImage(i)}
               />
-              <p>{message}</p>
+              <img
+                src={image.url}
+                width={100}
+                alt={'Image for: ' + image.author}
+                style={{
+                  border: getBorder(i, currentPageIndex),
+                  opacity: getOpacity(i, currentPageIndex),
+                  cursor: 'pointer',
+                }}
+                onClick={() => handleNavigateToImage(i)}
+              />
             </div>
           );
         })}
+        <p>{pause ? 'Paused' : 'Playing'}</p>
       </div>
-      <p>{statusMessage}</p>
-      {currentOrder.driver && showDriverInformation && (
-        <div>
-          <p>🚗 Driver on the way! </p>
-          <p>
-            {currentOrder.driver.name} • {currentOrder.driver.vehicle} • ⭐{' '}
-            {currentOrder.driver.rating}
-          </p>
-        </div>
-      )}
-      <p>Estimated delivery: {formatTime(estimatedDeliveryTime)}</p>
-      <button onClick={handleAdvanceStatus} disabled={statusButtonDisabled}>
-        Advance Status
-      </button>
-      <p>ORDER ITEMS</p>
-      <ul>
-        {currentOrder.items.map((item) => {
-          return (
-            <div style={{ display: 'flex', flexDirection: 'row', gap: '10px' }}>
-              <p>
-                {item.quantity}x {item.name}
-              </p>
-              <p>${item.price.toFixed(2)}</p>
-            </div>
-          );
-        })}
-      </ul>
-      <p>______________________</p>
-      <p>Subtotal: ${currentOrder.subtotal.toFixed(2)}</p>
-      <p>Tax: ${currentOrder.tax.toFixed(2)}</p>
-      <p>Delivery Fee: ${currentOrder.deliveryFee.toFixed(2)}</p>
-      <p>______________________</p>
-      <p>TOTAL: ${currentOrder.total.toFixed(2)}</p>
-      {showNextOrderButton && (
-        <button onClick={handleShowNextOrder}>NEXT ORDER</button>
-      )}
+      <p> Keyboard: ← → to navigate, ESC/Space </p>
     </div>
   );
 }
