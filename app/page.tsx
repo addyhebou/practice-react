@@ -1,261 +1,329 @@
 'use client';
+import { useState, useEffect } from 'react';
 
-import { useEffect, useState } from 'react';
-
-/**
- * 
- * @returns Your Challenge: AI Music Generation Interface
-Time Limit: 45 minutes
-Scenario: Build the core Suno interface where users create songs from text prompts and view their generated tracks.
-
-Requirements:
-Core Features (Must Complete):
-
-Prompt Input Form ✅1. 10min
-
-Text input for song description/lyrics (min 10 chars, max 500 chars)
-Character counter (e.g., "125/500")
-Genre dropdown (Pop, Rock, Hip Hop, Electronic, Jazz)
-Mood dropdown (Happy, Sad, Energetic, Calm, Dark)
-"Generate Song" button
-Disable button if input < 10 chars or form is generating
-
-
-Generation State ✅1. 24min - tapped out
-
-Show "Generating your song..." with loading spinner while processing
-Simulate 3-second generation delay
-Display generation progress: "Step 1/3: Analyzing prompt..." → "Step 2/3: Creating melody..." → "Step 3/3: Finalizing track..."
-
-
-Generated Songs List ✅3. 34in - tapped out
-
-Display all generated songs below the form
-Show: title (auto-generated from prompt), genre, mood, prompt text, timestamp
-Most recent song at top
-Play/Pause button (simulate - just toggle state, no real audio)
-Delete button to remove song
-Show "playing" indicator on active song
-
-
-Song Playback Simulation
-
-Click Play → show as "Playing" with animated indicator
-Only ONE song can play at a time (pause others when new one plays)
-Click Pause → show as "Paused"
-Show progress bar (simulate 0-100% over 30 seconds)
-
-
-Empty State
-
-When no songs generated: "No songs yet. Create your first track!"
-When list is empty after deletions: "All songs deleted. Generate a new one!"
-
-
-## Expected UI:
-```
-┌─────────────────────────────────────────────────┐
-│  🎵 Create Your Song                             │
-│                                                  │
-│  Prompt (125/500 characters):                   │
-│  [A happy pop song about summer...]             │
-│                                                  │
-│  Genre: [Pop ▼]    Mood: [Happy ▼]             │
-│                                                  │
-│  [Generate Song] ← Disabled if < 10 chars       │
-│                                                  │
-│  ⏳ Generating your song...                     │
-│  Step 2/3: Creating melody...                   │
-│  ▓▓▓▓▓▓▓░░░░░░ 50%                             │
-├─────────────────────────────────────────────────┤
-│  📚 Your Songs (3)                              │
-│                                                  │
-│  ┌─────────────────────────────────────────┐   │
-│  │ 🎵 A Happy Pop Song                      │   │
-│  │ Pop • Happy • Just now                   │   │
-│  │ "A happy pop song about summer..."       │   │
-│  │ [⏸ Pause] [🗑 Delete]                   │   │
-│  │ ▓▓▓▓▓▓▓░░░░░░ 45%                       │   │
-│  └─────────────────────────────────────────┘   │
-│                                                  │
-│  ┌─────────────────────────────────────────┐   │
-│  │ 🎵 Dark Electronic Vibes                 │   │
-│  │ Electronic • Dark • 2 mins ago           │   │
-│  │ "Create a dark electronic track..."      │   │
-│  │ [▶ Play] [🗑 Delete]                    │   │
-│  │ ░░░░░░░░░░░░░ 0%                        │   │
-│  └─────────────────────────────────────────┘   │
- */
-
-const genres = ['pop', 'rock', 'hip-hop', 'electronic', 'jazz'] as const;
-type Genre = (typeof genres)[number];
-const moods = ['happy', 'sad', 'energetic', 'calm', 'dark'] as const;
-type Mood = (typeof moods)[number];
-
+// Types
 interface Song {
   id: number;
-  title: string; // Auto-generate from first 5 words of prompt
-  prompt: string; // User's input
+  title: string;
+  prompt: string;
   genre: string;
   mood: string;
   timestamp: number;
-  duration: 30; // seconds (always 30 for simulation)
+  duration: number;
   isPlaying: boolean;
-  progress: number; // 0-100
+  progress: number;
 }
 
-export default function Home() {
+const GENRES = ['Pop', 'Rock', 'Hip Hop', 'Electronic', 'Jazz'];
+const MOODS = ['Happy', 'Sad', 'Energetic', 'Calm', 'Dark'];
+const GENERATION_STEPS = [
+  'Analyzing prompt...',
+  'Creating melody...',
+  'Finalizing track...',
+];
+
+export default function SunoMusicGenerator() {
   const [prompt, setPrompt] = useState<string>('');
-  const [genre, setGenre] = useState<Genre>('pop');
-  const [mood, setMood] = useState<Mood>('happy');
-  const [generating, setGenerating] = useState<boolean>(false);
-  const [progress, setProgress] = useState<number>(0);
+  const [genre, setGenre] = useState<string>('Pop');
+  const [mood, setMood] = useState<string>('Happy');
   const [songs, setSongs] = useState<Song[]>([]);
-  const [currentSongIDPlaying, setCurrentSongIDPlaying] = useState<
-    number | null
-  >(null);
-  const [currentStep, setCurrentStep] = useState(0);
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [currentStep, setCurrentStep] = useState<number>(0);
+  const [playingSongId, setPlayingSongId] = useState<number | null>(null);
 
-  const handleChangePrompt = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setPrompt(e.target.value);
+  // Generate title from prompt
+  const generateTitle = (promptText: string): string => {
+    const words = promptText.trim().split(/\s+/).slice(0, 5);
+    return words.length < 3 ? `${words.join(' ')} Song` : words.join(' ');
   };
 
-  const handleChangeGenre = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setGenre(e.target.value as Genre);
-  };
-  const handleChangeMood = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setMood(e.target.value as Mood);
+  // Format timestamp to relative time
+  const formatTimeAgo = (timestamp: number): string => {
+    const seconds = Math.floor((Date.now() - timestamp) / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+
+    if (seconds < 60) return 'Just now';
+    if (minutes < 60) return `${minutes} min${minutes > 1 ? 's' : ''} ago`;
+    if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+    return 'Today';
   };
 
-  const handleSubmitPrompt = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('submitted', prompt, genre, mood);
-    setGenerating(true);
+  // Handle song generation
+  const handleGenerate = async (): Promise<void> => {
+    setIsGenerating(true);
+    setCurrentStep(0);
+
+    // Simulate 3-second generation with steps
+    for (let i = 0; i < GENERATION_STEPS.length; i++) {
+      setCurrentStep(i);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+
+    // Create new song
     const newSong: Song = {
       id: Date.now(),
-      title: prompt.split(' ').slice(0, 5).join(' ').trim(),
-      prompt,
-      genre,
-      mood,
+      title: generateTitle(prompt),
+      prompt: prompt,
+      genre: genre,
+      mood: mood,
       timestamp: Date.now(),
       duration: 30,
       isPlaying: false,
       progress: 0,
     };
-    setSongs([...songs, newSong]);
+
+    // Add to beginning of array
+    setSongs((prev) => [newSong, ...prev]);
+
+    // Reset form
+    setPrompt('');
+    setIsGenerating(false);
+    setCurrentStep(0);
   };
 
-  const handleTogglePausePlay = (songID: number) => {
-    setSongs(
-      songs.map((song) => {
-        if (song.id !== songID) return song;
-        if (!song.isPlaying) {
-          setCurrentSongIDPlaying(songID);
-        }
-        return { ...song, isPlaying: !song.isPlaying };
-      })
+  // Handle play
+  const handlePlay = (songId: number): void => {
+    setSongs((prev) =>
+      prev.map((song) => ({
+        ...song,
+        isPlaying: song.id === songId,
+        progress: song.id === songId ? song.progress : 0,
+      }))
     );
+    setPlayingSongId(songId);
   };
 
-  const handleClickDelete = (songID: number) => {
-    setSongs(songs.filter((song) => song.id !== songID));
+  // Handle pause
+  const handlePause = (songId: number): void => {
+    setSongs((prev) =>
+      prev.map((song) =>
+        song.id === songId ? { ...song, isPlaying: false } : song
+      )
+    );
+    setPlayingSongId(null);
   };
 
-  const steps = [
-    'Analyzing prompt...',
-    'Creating melody...',
-    'Finalizing track...',
-  ];
+  // Handle delete
+  const handleDelete = (songId: number): void => {
+    setSongs((prev) => prev.filter((song) => song.id !== songId));
+    if (playingSongId === songId) {
+      setPlayingSongId(null);
+    }
+  };
 
-  const currentSongPlaying: Song | undefined = songs.find(
-    (song) => song.id === currentSongIDPlaying
-  );
+  // Progress bar animation
   useEffect(() => {
-    if (
-      !currentSongIDPlaying ||
-      (currentSongPlaying && currentSongPlaying.progress >= 100)
-    )
-      return;
-    const timer = setInterval(() => {
-      setSongs(
-        songs.map((song) => {
-          if (song.id !== currentSongIDPlaying) return song;
-          return { ...song, progress: song.progress + 3.3333333 };
+    if (playingSongId === null) return;
+
+    const interval = setInterval(() => {
+      setSongs((prev) =>
+        prev.map((song) => {
+          if (song.id === playingSongId && song.isPlaying) {
+            const increment = 100 / (song.duration * 10); // 30 seconds / 100ms intervals
+            const newProgress = Math.min(song.progress + increment, 100);
+
+            if (newProgress >= 100) {
+              setPlayingSongId(null);
+              return { ...song, progress: 100, isPlaying: false };
+            }
+
+            return { ...song, progress: newProgress };
+          }
+          return song;
         })
       );
-    }, 1000);
+    }, 100);
 
-    return () => {
-      clearInterval(timer);
-    };
-  }, [songs]);
+    return () => clearInterval(interval);
+  }, [playingSongId]);
+
+  const isFormValid = prompt.length >= 10 && prompt.length <= 500;
 
   return (
-    <div>
-      <h1>🎵 Create Your Song </h1>
-      <p>Prompt (125/500 characters):</p>
-      <form onSubmit={handleSubmitPrompt}>
-        <textarea
-          value={prompt}
-          onChange={handleChangePrompt}
-          placeholder="A happy pop song about summer..."
-          maxLength={500}
-          minLength={10}
-        />
-        <p>{prompt.length}/500 characters</p>
-        <p>Genre:</p>
-        <select onChange={handleChangeGenre} value={genre}>
-          {genres.map((genre) => (
-            <option value={genre}>{genre}</option>
-          ))}
-        </select>
-        <p>Mood:</p>
-        <select onChange={handleChangeMood} value={mood}>
-          {moods.map((mood) => (
-            <option value={mood}>{mood}</option>
-          ))}
-        </select>
-        <button disabled={prompt.length < 10} type="submit">
-          Generate
-        </button>
-      </form>
-      {generating && (
-        <div>
-          <p>⏳ Generating your song... </p>
-          <p>Step 2/3: Creating melody... </p>
-          <div
-            style={{
-              height: '10px',
-              backgroundColor: 'red',
-              width: `${progress}%`,
-            }}
-          />
-        </div>
-      )}
-      <p>📚 Your Songs ({songs.length}) </p>
-      {songs.map((song) => {
-        return (
-          <div key={song.id}>
-            <p>🎵 {song.title} </p>
-            <p>
-              {song.genre} • {song.mood} • {song.timestamp}
-            </p>
-            <p>{song.prompt}</p>
-            <button onClick={() => handleTogglePausePlay(song.id)}>
-              {song.id === currentSongIDPlaying ? '⏸ Pause' : '▶ Play'}
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 p-8">
+      <div className="max-w-4xl mx-auto">
+        {/* Create Song Form */}
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
+          <h1 className="text-3xl font-bold text-gray-800 mb-6">
+            🎵 Create Your Song
+          </h1>
+
+          <div className="space-y-4">
+            {/* Prompt Input */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Prompt ({prompt.length}/500 characters)
+              </label>
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="A happy pop song about summer adventures..."
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
+                rows={4}
+                maxLength={500}
+                disabled={isGenerating}
+              />
+              {prompt.length > 0 && prompt.length < 10 && (
+                <p className="text-sm text-red-500 mt-1">
+                  Minimum 10 characters required
+                </p>
+              )}
+            </div>
+
+            {/* Genre and Mood */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Genre
+                </label>
+                <select
+                  value={genre}
+                  onChange={(e) => setGenre(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  disabled={isGenerating}
+                >
+                  {GENRES.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Mood
+                </label>
+                <select
+                  value={mood}
+                  onChange={(e) => setMood(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  disabled={isGenerating}
+                >
+                  {MOODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Generate Button */}
+            <button
+              onClick={handleGenerate}
+              disabled={!isFormValid || isGenerating}
+              className="w-full bg-purple-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+            >
+              {isGenerating ? 'Generating...' : 'Generate Song'}
             </button>
-            <button onClick={() => handleClickDelete(song.id)}>🗑 Delete</button>
-            <div
-              style={{
-                height: '10px',
-                backgroundColor: 'blue',
-                width: `${song.progress}%`,
-              }}
-            />
-            <p>{`${song.progress}%`}</p>
+
+            {/* Generation Progress */}
+            {isGenerating && (
+              <div className="bg-purple-50 rounded-lg p-4 space-y-3">
+                <div className="flex items-center space-x-2">
+                  <div className="animate-spin h-5 w-5 border-2 border-purple-600 border-t-transparent rounded-full"></div>
+                  <p className="text-purple-800 font-medium">
+                    Generating your song...
+                  </p>
+                </div>
+                <p className="text-sm text-purple-600">
+                  Step {currentStep + 1}/3: {GENERATION_STEPS[currentStep]}
+                </p>
+                <div className="w-full bg-purple-200 rounded-full h-2">
+                  <div
+                    className="bg-purple-600 h-2 rounded-full transition-all duration-300"
+                    style={{ width: `${((currentStep + 1) / 3) * 100}%` }}
+                  ></div>
+                </div>
+              </div>
+            )}
           </div>
-        );
-      })}
+        </div>
+
+        {/* Songs List */}
+        <div className="bg-white rounded-lg shadow-lg p-6">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">
+            📚 Your Songs ({songs.length})
+          </h2>
+
+          {songs.length === 0 ? (
+            <div className="text-center py-12">
+              <p className="text-gray-500 text-lg">
+                No songs yet. Create your first track!
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {songs.map((song) => (
+                <div
+                  key={song.id}
+                  className="border border-gray-200 rounded-lg p-5 hover:shadow-md transition-shadow"
+                >
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1">
+                      <h3 className="text-xl font-semibold text-gray-800 mb-1">
+                        🎵 {song.title}
+                      </h3>
+                      <p className="text-sm text-gray-500">
+                        {song.genre} • {song.mood} •{' '}
+                        {formatTimeAgo(song.timestamp)}
+                      </p>
+                      <p className="text-sm text-gray-600 mt-2 italic">
+                        "{song.prompt}"
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  {song.progress > 0 && (
+                    <div className="mb-3">
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                          className="bg-purple-600 h-2 rounded-full transition-all"
+                          style={{ width: `${song.progress}%` }}
+                        ></div>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {song.isPlaying ? 'Playing...' : 'Paused'}{' '}
+                        {Math.floor(song.progress)}%
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Controls */}
+                  <div className="flex space-x-3">
+                    {song.isPlaying ? (
+                      <button
+                        onClick={() => handlePause(song.id)}
+                        className="flex items-center space-x-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors"
+                      >
+                        <span>⏸</span>
+                        <span>Pause</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handlePlay(song.id)}
+                        className="flex items-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                      >
+                        <span>▶</span>
+                        <span>Play</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDelete(song.id)}
+                      className="flex items-center space-x-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+                    >
+                      <span>🗑</span>
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
